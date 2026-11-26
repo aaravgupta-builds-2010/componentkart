@@ -27,9 +27,10 @@
       <span class="control-title">ComponentKart Control Panel</span>
     </div>
     <div class="control-center">
-      <div class="view-switcher-group" data-info-name="segmented control" data-info-category="Navigation" data-info-desc="A joined pair of buttons that switches views of the same content, unlike a button group which runs separate actions.">
+      <div class="view-switcher-group" data-info-name="segmented control" data-info-category="Navigation" data-info-desc="A joined group of buttons that switches between the Shop Storefront, Seller Dashboard, and Buy Back Plans views.">
         <button id="btn-switch-shop" class="switcher-btn active">🛍️ Shop Storefront</button>
         <button id="btn-switch-manage" class="switcher-btn">📊 Seller Dashboard</button>
+        <button id="btn-switch-buyback" class="switcher-btn">♻️ Buy Back Plans</button>
       </div>
     </div>
     <div class="control-right">
@@ -88,6 +89,9 @@
       <div class="navbar-center search-container">
         <div class="search-bar-wrapper" data-info-name="search bar" data-info-category="Inputs & Forms" data-info-desc="A text input field with autocomplete suggestions for searching items in the catalog.">
           <input type="text" id="search-input" placeholder="Search for electronics, clothes, groceries...">
+          <button id="btn-visual-search" class="search-icon-btn visual-search-btn" type="button" data-info-name="icon button" data-info-category="Inputs & Forms" data-info-desc="Opens the Visual Product Search prototype to match products using uploaded or sample photos and visual attributes.">
+            <svg viewBox="0 0 24 24" width="19" height="19"><path fill="currentColor" d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z"/></svg>
+          </button>
           <button id="search-btn" class="search-icon-btn">
             <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
           </button>
@@ -116,6 +120,12 @@
       </div>
 
       <div class="navbar-right">
+        <!-- AI Shopping Assistant Trigger -->
+        <button id="btn-ai-assistant" class="ai-nav-trigger-btn" type="button" data-info-name="secondary button" data-info-category="Navigation" data-info-desc="Opens the simulated AI Shopping Assistant drawer for budget and category product recommendations.">
+          <span class="ai-sparkle-icon">✨</span>
+          <span class="ai-trigger-label desktop-only">AI Assistant</span>
+        </button>
+
         <!-- Notification Center Bell -->
         <div class="nav-icon-container">
           <button id="btn-notifications" class="icon-btn" data-info-name="notification bell" data-info-category="Navigation" data-info-desc="An icon button that reveals a list of recent order status updates and store promotions.">
@@ -183,6 +193,9 @@
           <button class="drawer-link drawer-nav-link" data-view="orders">📦 My Orders</button>
           <button class="drawer-link drawer-nav-link" data-view="wishlist">❤️ Wishlist</button>
           <button class="drawer-link drawer-nav-link" data-view="settings">⚙️ Settings</button>
+          <button class="drawer-link" id="btn-mobile-ai-assistant">✨ AI Shopping Assistant</button>
+          <button class="drawer-link" id="btn-mobile-visual-search">📷 Visual Product Search</button>
+          <button class="drawer-link" id="btn-mobile-buyback">♻️ Buy Back Plans</button>
         </div>
         <div class="drawer-section">
           <h4>Categories</h4>
@@ -368,6 +381,7 @@
             <span id="result-count" class="result-count">Showing all items</span>
           </div>
           <div class="listing-controls">
+            <button id="btn-listing-visual-search" class="secondary-btn visual-search-listing-btn" type="button" data-info-name="secondary button" data-info-category="Inputs & Forms" data-info-desc="Opens the Visual Product Search prototype from the catalog listing view.">📷 Visual Search</button>
             <!-- Segmented Control -->
             <div class="segmented-control" data-info-name="segmented control" data-info-category="Navigation" data-info-desc="A joined pair of buttons that switches views of the same content, unlike a button group which runs separate actions.">
               <button id="view-mode-grid" class="control-btn active">Grid</button>
@@ -1255,6 +1269,200 @@
     </div>
   </div>
 
+  <!-- ================= BUY BACK PLANS (STANDALONE CUSTOMER PAGE) ================= -->
+  <div id="buyback-side" class="side-container hidden">
+    <main class="buyback-main-content">
+      <div class="buyback-hero-banner" data-info-name="hero-section" data-info-category="Display & Content" data-info-desc="Promotional header introducing the electronics-only Buy Back Plans prototype.">
+        <div class="buyback-hero-text">
+          <span class="prototype-pill">🧪 Frontend Prototype • Indicative Valuation Only (No Live Backend)</span>
+          <h1>ComponentKart Electronics Buy Back Plans</h1>
+          <p>Get an instant indicative trade-in estimate for eligible electronics in 5 steps. Final payout is subject to simulated physical inspection.</p>
+        </div>
+        <button id="btn-buyback-back-shop" class="secondary-btn" type="button" data-info-name="secondary button" data-info-category="Navigation" data-info-desc="Returns directly to the Shop Storefront.">← Back to Shop</button>
+      </div>
+
+      <div class="buyback-layout-grid">
+        <!-- Left: Valuation Form -->
+        <section class="buyback-form-card" data-info-name="container / panel" data-info-category="Display & Content" data-info-desc="Main interactive estimator form for calculating indicative electronics buyback value.">
+          <form id="buyback-form" novalidate>
+            <!-- 1. Eligible Electronics Category -->
+            <div class="buyback-step-block">
+              <div class="buyback-step-header">
+                <span class="buyback-step-num">1</span>
+                <div>
+                  <h3>Select Eligible Electronics Category *</h3>
+                  <small>Strictly limited to the 5 approved electronics categories below.</small>
+                </div>
+              </div>
+              <div id="buyback-category-grid" class="buyback-category-grid" data-info-name="radio buttons" data-info-category="Inputs & Forms" data-info-desc="Select one of the 5 eligible electronics categories for buyback valuation.">
+                <!-- Populated dynamically from BUYBACK_ELIGIBLE_CATEGORIES -->
+              </div>
+            </div>
+
+            <!-- 2. Product Model -->
+            <div class="buyback-step-block">
+              <div class="buyback-step-header">
+                <span class="buyback-step-num">2</span>
+                <div>
+                  <h3>Product Model *</h3>
+                  <small>Choose a preset model or enter your exact device model.</small>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="buyback-model-select">Brand &amp; Model *</label>
+                  <select id="buyback-model-select" class="select-dropdown" data-info-name="select dropdown" data-info-category="Inputs & Forms" data-info-desc="Select a device model within the chosen electronics category.">
+                    <!-- Populated dynamically -->
+                  </select>
+                </div>
+                <div class="form-group" id="buyback-custom-model-group">
+                  <label for="buyback-custom-model">Custom Model / Variant</label>
+                  <input type="text" id="buyback-custom-model" class="text-field" placeholder="e.g., Pixel 8 (256GB) or ThinkPad X1" data-info-name="text fields" data-info-category="Inputs & Forms" data-info-desc="Optional or custom model name and storage variant.">
+                  <span class="error-msg hidden" id="err-buyback-model">Please enter your device model name.</span>
+                </div>
+                <div class="form-group hidden" id="buyback-custom-price-group">
+                  <label for="buyback-custom-price">Original Purchase Price (₹) *</label>
+                  <input type="number" id="buyback-custom-price" class="text-field" min="1000" max="500000" placeholder="e.g., 25000" data-info-name="text fields" data-info-category="Inputs & Forms" data-info-desc="Original purchase price used to calculate indicative valuation for custom models.">
+                  <span class="error-msg hidden" id="err-buyback-price">Enter an original price of at least ₹1,000.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Device Age & Condition -->
+            <div class="buyback-step-block">
+              <div class="buyback-step-header">
+                <span class="buyback-step-num">3</span>
+                <div>
+                  <h3>Device Age &amp; Physical Condition *</h3>
+                  <small>Age and condition determine your indicative depreciation multiplier.</small>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom: 1rem;">
+                <label for="buyback-age-select">Device Age</label>
+                <select id="buyback-age-select" class="select-dropdown" data-info-name="select dropdown" data-info-category="Inputs & Forms" data-info-desc="Select how long the electronics item has been in use.">
+                  <!-- Populated dynamically from BUYBACK_AGE_OPTIONS -->
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Device Condition</label>
+                <div id="buyback-condition-list" class="buyback-condition-grid">
+                  <!-- Populated dynamically from BUYBACK_CONDITION_OPTIONS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Included Accessories -->
+            <div class="buyback-step-block">
+              <div class="buyback-step-header">
+                <span class="buyback-step-num">4</span>
+                <div>
+                  <h3>Included Accessories (Optional Bonus)</h3>
+                  <small>Original accessories boost your indicative trade-in value.</small>
+                </div>
+              </div>
+              <div id="buyback-accessories-list" class="buyback-accessories-grid">
+                <!-- Populated dynamically from BUYBACK_ACCESSORY_OPTIONS -->
+              </div>
+            </div>
+
+            <!-- 5. Device Photo Uploads -->
+            <div class="buyback-step-block">
+              <div class="buyback-step-header">
+                <span class="buyback-step-num">5</span>
+                <div>
+                  <h3>Upload Device Photos *</h3>
+                  <small>Upload up to 4 photos (front, back, powered-on screen) for local preview.</small>
+                </div>
+              </div>
+              <div id="buyback-upload-dropzone" class="buyback-dropzone" data-info-name="file upload" data-info-category="Inputs & Forms" data-info-desc="Drag and drop or browse to attach up to 4 device photos for preview.">
+                <input type="file" id="buyback-photo-input" class="hidden" accept="image/*" multiple>
+                <div class="dropzone-icon">📸</div>
+                <p><strong>Drag &amp; drop device photos</strong> or <label for="buyback-photo-input" class="text-link-btn">browse files</label></p>
+                <small class="helper-text">PNG, JPG, or WebP • Previewed locally in your browser</small>
+              </div>
+              <span class="error-msg hidden" id="err-buyback-photos">Please attach at least 1 device photo before submitting.</span>
+              <div id="buyback-photo-previews" class="buyback-photo-previews">
+                <!-- Dynamically populated image previews -->
+              </div>
+            </div>
+
+            <div class="buyback-form-actions">
+              <button type="button" id="btn-buyback-reset" class="secondary-btn">Reset Estimator</button>
+              <button type="submit" id="btn-buyback-submit" class="primary-btn" data-info-name="primary button" data-info-category="Inputs & Forms" data-info-desc="Submits a simulated buyback valuation request and saves it locally.">Submit Buy Back Request</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Right: Live Indicative Valuation + Exclusions Card -->
+        <aside class="buyback-sidebar-column">
+          <div class="buyback-valuation-card" data-info-name="container / panel" data-info-category="Display & Content" data-info-desc="Live indicative valuation breakdown based on your selected device, age, condition, and accessories.">
+            <div class="valuation-card-header">
+              <span class="valuation-kicker">Indicative Valuation</span>
+              <span class="prototype-badge-sm">Simulated Quote</span>
+            </div>
+            <div class="valuation-amount-box">
+              <span class="valuation-currency">₹</span><span id="buyback-estimated-total">0</span>
+            </div>
+            <p class="valuation-device-summary" id="buyback-device-summary">Select a model to calculate</p>
+
+            <hr class="divider" style="margin: 1rem 0;">
+
+            <div class="valuation-breakdown">
+              <div class="breakdown-row">
+                <span>Base Device Value</span>
+                <span id="val-base">₹0</span>
+              </div>
+              <div class="breakdown-row">
+                <span>Age Adjustment</span>
+                <span id="val-age">0%</span>
+              </div>
+              <div class="breakdown-row">
+                <span>Condition Factor</span>
+                <span id="val-condition">0%</span>
+              </div>
+              <div class="breakdown-row text-success">
+                <span>Accessories Bonus</span>
+                <span id="val-accessories">+₹0</span>
+              </div>
+            </div>
+            <p class="valuation-disclaimer">
+              * Indicative estimate only. No real pickup or payout backend is connected in this frontend demo.
+            </p>
+          </div>
+
+          <div class="buyback-exclusions-card" data-info-name="alert / banner" data-info-category="Display & Content" data-info-desc="Clear eligibility summary showing accepted electronics and explicitly excluded product types.">
+            <h4>Eligibility &amp; Exclusions</h4>
+            <div class="eligibility-group">
+              <span class="eligibility-tag accepted">✓ Accepted Electronics</span>
+              <p class="eligibility-note">Smartphones, Laptops, Tablets, Smartwatches, and Cameras only.</p>
+            </div>
+            <div class="eligibility-group">
+              <span class="eligibility-tag excluded">✕ Not Eligible (Excluded)</span>
+              <ul id="buyback-exclusions-list" class="exclusions-list">
+                <!-- Populated dynamically from BUYBACK_EXCLUDED_ITEMS -->
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Submitted Buy Back Requests (Simulated Local History) -->
+      <section class="buyback-submissions-section">
+        <div class="section-title-row">
+          <h2>Your Submitted Buy Back Requests</h2>
+        </div>
+        <div id="buyback-submissions-list" class="buyback-submissions-grid">
+          <!-- Populated dynamically from state.buybackSubmissions -->
+        </div>
+        <div id="buyback-submissions-empty" class="empty-state-view" data-info-name="empty state" data-info-category="Display & Content" data-info-desc="Shown when no simulated buyback requests have been submitted yet.">
+          <div class="empty-illustration">♻️</div>
+          <h3>No buyback requests yet</h3>
+          <p>Complete the estimator above to generate and save an indicative electronics valuation.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
   <!-- ================= OVERLAYS, DIALOGS, MODALS ================= -->
 
   <!-- WHAT'S NEW POPUP WINDOW -->
@@ -1660,6 +1868,124 @@
     </div>
     <div class="drawer-content" id="dash-order-drawer-content">
       <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- AI SHOPPING ASSISTANT DRAWER (SIMULATED) -->
+  <div id="ai-assistant-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="ai-assistant-drawer" class="cart-drawer ai-assistant-drawer" aria-hidden="true" data-info-name="drawer" data-info-category="Display & Content" data-info-desc="A slide-over conversational drawer for the simulated AI Shopping Assistant.">
+    <div class="drawer-header ai-drawer-header">
+      <div>
+        <h3>✨ AI Shopping Assistant</h3>
+        <span class="prototype-badge-sm">Simulated Local Rules • No Live AI API</span>
+      </div>
+      <div class="ai-header-actions">
+        <button id="btn-ai-clear-chat" class="text-link-btn" type="button">Clear</button>
+        <button id="btn-close-ai-assistant" class="icon-btn" type="button" data-info-name="close button" data-info-category="Inputs & Forms" data-info-desc="Closes the AI Shopping Assistant drawer.">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="ai-quick-prompts" id="ai-quick-prompts">
+      <!-- Populated dynamically from AI_ASSISTANT_PROMPTS -->
+    </div>
+
+    <div class="drawer-content ai-chat-messages" id="ai-chat-messages">
+      <!-- Dynamically populated chat bubbles & product cards -->
+    </div>
+
+    <form id="ai-chat-form" class="drawer-footer ai-chat-composer">
+      <input type="text" id="ai-chat-input" class="text-field" placeholder="Ask e.g. 'earbuds under 1500' or 'top rated clothing'..." data-info-name="text fields" data-info-category="Inputs & Forms" data-info-desc="Message input for querying the simulated AI Shopping Assistant.">
+      <button type="submit" id="btn-ai-send" class="primary-btn" data-info-name="primary button" data-info-category="Inputs & Forms" data-info-desc="Sends your prompt to the simulated shopping assistant.">Send</button>
+    </form>
+  </aside>
+
+  <!-- MODAL 7: VISUAL PRODUCT SEARCH (FRONTEND PROTOTYPE) -->
+  <div id="visual-search-modal" class="modal-overlay hidden">
+    <div class="modal-dialog-box visual-search-modal-box" data-info-name="dialog box (modal)" data-info-category="Overlays & Feedback" data-info-desc="Frontend prototype modal for matching catalog products using uploaded/sample images and visual attributes.">
+      <div class="modal-header">
+        <div>
+          <h3>📷 Visual Product Search</h3>
+          <span class="prototype-badge-sm">Frontend Prototype • Color Sampling &amp; Attribute Matching (Not Real AI Vision)</span>
+        </div>
+        <button id="btn-close-visual-search" class="close-modal-btn" type="button" data-info-name="close button" data-info-category="Inputs & Forms" data-info-desc="Closes the Visual Product Search modal.">&times;</button>
+      </div>
+      <div class="modal-body visual-search-body">
+        <div class="visual-search-top-grid">
+          <!-- Upload & Preview -->
+          <div class="visual-upload-column">
+            <div id="visual-upload-dropzone" class="visual-dropzone" data-info-name="file upload" data-info-category="Inputs & Forms" data-info-desc="Upload or drop a photo to sample dominant colors and find visually similar catalog products.">
+              <input type="file" id="visual-search-file-input" class="hidden" accept="image/*">
+              <div id="visual-preview-placeholder" class="visual-placeholder">
+                <span style="font-size: 2rem;">🖼️</span>
+                <p><strong>Drop an image</strong> or <label for="visual-search-file-input" class="text-link-btn">choose a file</label></p>
+                <small class="helper-text">Or click any sample image below</small>
+              </div>
+              <div id="visual-preview-active" class="visual-preview-active hidden">
+                <img id="visual-preview-img" alt="Visual search preview">
+                <div id="visual-preview-sample-tile" class="visual-preview-sample-tile hidden"></div>
+                <div class="visual-preview-meta">
+                  <span id="visual-preview-label">Selected Image</span>
+                  <button type="button" id="btn-visual-reset" class="text-link-btn">Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-samples-section">
+              <span class="visual-section-label">Try Sample Images</span>
+              <div id="visual-samples-grid" class="visual-samples-grid">
+                <!-- Populated dynamically from VISUAL_SEARCH_SAMPLES -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Attribute Selection -->
+          <div class="visual-attributes-column">
+            <span class="visual-section-label">Visual Attributes (Refinable)</span>
+            <p class="helper-text" id="visual-analysis-status">Select a sample or upload an image to prefill attributes, or pick attributes directly.</p>
+
+            <div class="form-group" style="margin-top: 0.75rem;">
+              <label for="visual-attr-category">Category Match</label>
+              <select id="visual-attr-category" class="select-dropdown" data-info-name="select dropdown" data-info-category="Inputs & Forms" data-info-desc="Narrows visual search matches to a specific catalog category.">
+                <option value="">Any Category</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Clothing">Clothing</option>
+                <option value="Home Goods">Home Goods</option>
+                <option value="Groceries">Groceries</option>
+                <option value="Sports & Fitness">Sports &amp; Fitness</option>
+              </select>
+            </div>
+
+            <div class="form-group" style="margin-top: 0.75rem;">
+              <label>Dominant Color</label>
+              <div id="visual-color-swatches" class="visual-color-swatches">
+                <!-- Populated dynamically from VISUAL_COLOR_SWATCHES -->
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 0.75rem;">
+              <label>Style / Material / Object Tags</label>
+              <div id="visual-tags-list" class="visual-tags-list">
+                <!-- Populated dynamically from VISUAL_ATTRIBUTE_TAGS -->
+              </div>
+            </div>
+
+            <button type="button" id="btn-visual-run-match" class="primary-btn w-full" style="margin-top: 0.9rem;">Find Matching Products</button>
+          </div>
+        </div>
+
+        <hr class="divider" style="margin: 1.25rem 0;">
+
+        <!-- Ranked Product Matches -->
+        <div class="visual-results-header">
+          <h4>Ranked Catalog Matches</h4>
+          <span id="visual-results-count" class="helper-text">Choose an image or attributes to see matches</span>
+        </div>
+        <div id="visual-matches-grid" class="visual-matches-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
     </div>
   </div>
 

@@ -241,3 +241,213 @@ const COMPARE_TABLE_FIELDS = [
   { key: "category", label: "Category" },
   { key: "inStock", label: "Availability" }
 ];
+
+// ================= AI SHOPPING ASSISTANT DATA (SIMULATED) =================
+const AI_ASSISTANT_PROMPTS = [
+  { label: "🎧 Wireless earbuds", query: "wireless earbuds" },
+  { label: "🎁 Gifts under ₹1,000", query: "gifts under 1000" },
+  { label: "⭐ Top rated electronics", query: "top rated electronics" },
+  { label: "👕 Cotton kurtas", query: "cotton kurta" },
+  { label: "🏋️ Fitness gear under ₹900", query: "fitness under 900" }
+];
+
+const AI_CATEGORY_SYNONYMS = {
+  "Electronics": ["electronics", "earbuds", "earbud", "audio", "speaker", "speakers", "phone", "smartphone", "mobile", "tablet", "keyboard", "mouse", "sd card", "tech", "gadget", "gadgets"],
+  "Clothing": ["clothing", "fashion", "clothes", "wear", "kurta", "kurtas", "shirt", "shirts", "polo", "jeans", "saree", "t-shirt", "tshirt", "socks", "ethnic", "anarkali", "track pants"],
+  "Home Goods": ["home", "home goods", "kitchen", "kitchenware", "tiffin", "mug", "mugs", "cookware", "bottle", "blender", "comforter", "lamp", "organizer", "organizers", "bedroom"],
+  "Groceries": ["groceries", "grocery", "pantry", "salt", "oil", "ghee", "detergent", "handwash", "tea", "coffee", "chocolate", "snack", "snacks"],
+  "Sports & Fitness": ["sports", "fitness", "gym", "yoga", "mat", "dumbbell", "dumbbells", "football", "badminton", "racquet", "grip", "backpack", "jump rope", "skipping", "boxing"]
+};
+
+// ================= VISUAL PRODUCT SEARCH DATA (FRONTEND PROTOTYPE) =================
+const VISUAL_COLOR_SWATCHES = [
+  { id: "blue", label: "Blue", hex: "#3B82F6", rgb: [59, 130, 246] },
+  { id: "emerald", label: "Green", hex: "#10B981", rgb: [16, 185, 129] },
+  { id: "red", label: "Red", hex: "#EF4444", rgb: [239, 68, 68] },
+  { id: "purple", label: "Purple", hex: "#8B5CF6", rgb: [139, 92, 246] },
+  { id: "amber", label: "Amber / Gold", hex: "#F59E0B", rgb: [245, 158, 11] },
+  { id: "orange", label: "Orange", hex: "#F97316", rgb: [249, 115, 22] },
+  { id: "rose", label: "Rose / Pink", hex: "#F43F5E", rgb: [244, 63, 94] },
+  { id: "teal", label: "Teal / Cyan", hex: "#14B8A6", rgb: [20, 184, 166] },
+  { id: "dark", label: "Charcoal / Dark", hex: "#1F2937", rgb: [31, 41, 55] },
+  { id: "brown", label: "Brown", hex: "#78350F", rgb: [120, 53, 15] }
+];
+
+const VISUAL_ATTRIBUTE_TAGS = [
+  "Audio", "Wireless", "Smartphone", "Computer", "Ethnic",
+  "Apparel", "Kitchen", "Stainless Steel", "Ceramic", "Home Decor",
+  "Fitness", "Outdoor", "Daily Essentials"
+];
+
+const VISUAL_PRODUCT_META = {
+  101: { color: "blue", tags: ["Audio", "Wireless"] },
+  102: { color: "emerald", tags: ["Audio", "Wireless"] },
+  103: { color: "red", tags: ["Audio", "Wireless"] },
+  104: { color: "purple", tags: ["Smartphone", "Wireless"] },
+  105: { color: "rose", tags: ["Smartphone", "Wireless"] },
+  106: { color: "amber", tags: ["Computer", "Daily Essentials"] },
+  107: { color: "blue", tags: ["Computer", "Wireless"] },
+  108: { color: "teal", tags: ["Computer"] },
+  201: { color: "rose", tags: ["Ethnic", "Apparel"] },
+  202: { color: "emerald", tags: ["Ethnic", "Apparel"] },
+  203: { color: "blue", tags: ["Apparel"] },
+  204: { color: "dark", tags: ["Apparel"] },
+  205: { color: "dark", tags: ["Apparel", "Fitness"] },
+  206: { color: "emerald", tags: ["Apparel"] },
+  207: { color: "amber", tags: ["Ethnic", "Apparel"] },
+  208: { color: "teal", tags: ["Apparel", "Fitness"] },
+  301: { color: "purple", tags: ["Kitchen", "Stainless Steel"] },
+  302: { color: "amber", tags: ["Kitchen", "Ceramic"] },
+  303: { color: "orange", tags: ["Kitchen"] },
+  304: { color: "emerald", tags: ["Kitchen", "Stainless Steel", "Outdoor"] },
+  305: { color: "blue", tags: ["Kitchen"] },
+  306: { color: "purple", tags: ["Home Decor"] },
+  307: { color: "rose", tags: ["Home Decor"] },
+  308: { color: "amber", tags: ["Home Decor"] },
+  401: { color: "teal", tags: ["Daily Essentials", "Kitchen"] },
+  402: { color: "amber", tags: ["Daily Essentials", "Kitchen"] },
+  403: { color: "orange", tags: ["Daily Essentials", "Kitchen"] },
+  404: { color: "blue", tags: ["Daily Essentials"] },
+  405: { color: "emerald", tags: ["Daily Essentials"] },
+  406: { color: "amber", tags: ["Daily Essentials"] },
+  407: { color: "brown", tags: ["Daily Essentials"] },
+  408: { color: "purple", tags: ["Daily Essentials"] },
+  501: { color: "emerald", tags: ["Fitness"] },
+  502: { color: "dark", tags: ["Fitness"] },
+  503: { color: "orange", tags: ["Fitness", "Outdoor"] },
+  504: { color: "blue", tags: ["Fitness", "Outdoor"] },
+  505: { color: "rose", tags: ["Fitness"] },
+  506: { color: "teal", tags: ["Outdoor"] },
+  507: { color: "rose", tags: ["Fitness"] },
+  508: { color: "purple", tags: ["Fitness"] }
+};
+
+const VISUAL_SEARCH_SAMPLES = [
+  {
+    id: "sample-earbuds",
+    label: "Blue Wireless Earbuds",
+    category: "Electronics",
+    color: "blue",
+    tags: ["Audio", "Wireless"],
+    gradient: "linear-gradient(135deg, #3B82F6, #1D4ED8)",
+    icon: "🎧"
+  },
+  {
+    id: "sample-kurta",
+    label: "Rose Cotton Kurta",
+    category: "Clothing",
+    color: "rose",
+    tags: ["Ethnic", "Apparel"],
+    gradient: "linear-gradient(135deg, #F43F5E, #BE123C)",
+    icon: "👘"
+  },
+  {
+    id: "sample-tiffin",
+    label: "Steel Tiffin Box",
+    category: "Home Goods",
+    color: "purple",
+    tags: ["Kitchen", "Stainless Steel"],
+    gradient: "linear-gradient(135deg, #9333EA, #581C87)",
+    icon: "🍱"
+  },
+  {
+    id: "sample-yoga",
+    label: "Green TPE Yoga Mat",
+    category: "Sports & Fitness",
+    color: "emerald",
+    tags: ["Fitness"],
+    gradient: "linear-gradient(135deg, #10B981, #0F766E)",
+    icon: "🧘"
+  },
+  {
+    id: "sample-phone",
+    label: "Purple Smartphone",
+    category: "Electronics",
+    color: "purple",
+    tags: ["Smartphone", "Wireless"],
+    gradient: "linear-gradient(135deg, #8B5CF6, #6D28D9)",
+    icon: "📱"
+  },
+  {
+    id: "sample-mugs",
+    label: "Amber Ceramic Mug Set",
+    category: "Home Goods",
+    color: "amber",
+    tags: ["Kitchen", "Ceramic"],
+    gradient: "linear-gradient(135deg, #EAB308, #854D0E)",
+    icon: "☕"
+  }
+];
+
+// ================= BUY BACK PLANS DATA (ELECTRONICS ONLY) =================
+const BUYBACK_ELIGIBLE_CATEGORIES = [
+  { id: "smartphones", label: "Smartphones", icon: "📱", defaultBase: 18000 },
+  { id: "laptops", label: "Laptops", icon: "💻", defaultBase: 42000 },
+  { id: "tablets", label: "Tablets", icon: "📲", defaultBase: 22000 },
+  { id: "smartwatches", label: "Smartwatches", icon: "⌚", defaultBase: 12000 },
+  { id: "cameras", label: "Cameras", icon: "📷", defaultBase: 38000 }
+];
+
+const BUYBACK_EXCLUDED_ITEMS = [
+  { label: "Clothing & Ethnic Wear", detail: "Kurtas, shirts, sarees, and seasonal apparel" },
+  { label: "Footwear & Sneakers", detail: "Running shoes, casual sneakers, sandals, and boots" },
+  { label: "Dresses & Fashion", detail: "Western wear, gowns, and fashion accessories" },
+  { label: "Ordinary Household Products", detail: "Kitchenware, cookware, bedding, furniture, and groceries" }
+];
+
+const BUYBACK_MODELS_BY_CATEGORY = {
+  smartphones: [
+    { name: "Apple iPhone 14 (128GB)", baseValue: 38000 },
+    { name: "Samsung Galaxy A55 5G (128GB)", baseValue: 22000 },
+    { name: "OnePlus Nord CE 4 (128GB)", baseValue: 16500 },
+    { name: "Redmi Note 13 Pro (128GB)", baseValue: 14500 },
+    { name: "Realme Narzo 70 5G", baseValue: 11000 }
+  ],
+  laptops: [
+    { name: "Apple MacBook Air M1 (256GB)", baseValue: 52000 },
+    { name: "Dell Inspiron 14 (i5 / 16GB)", baseValue: 36000 },
+    { name: "HP Pavilion 15 (Ryzen 5 / 16GB)", baseValue: 34000 },
+    { name: "Lenovo IdeaPad Slim 3 (i5 / 8GB)", baseValue: 26000 },
+    { name: "ASUS VivoBook 15", baseValue: 24000 }
+  ],
+  tablets: [
+    { name: "Apple iPad 10th Gen (64GB)", baseValue: 27000 },
+    { name: "Xiaomi Pad 6 (128GB)", baseValue: 17500 },
+    { name: "Samsung Galaxy Tab A9+ (64GB)", baseValue: 13500 },
+    { name: "Realme Pad Mini WiFi", baseValue: 6800 }
+  ],
+  smartwatches: [
+    { name: "Apple Watch SE 2nd Gen (40mm)", baseValue: 17500 },
+    { name: "Samsung Galaxy Watch 6 (44mm)", baseValue: 16000 },
+    { name: "Amazfit GTR 4", baseValue: 9500 },
+    { name: "Noise ColorFit Ultra 3", baseValue: 2600 }
+  ],
+  cameras: [
+    { name: "Sony Alpha ZV-E10 Mirrorless", baseValue: 44000 },
+    { name: "Canon EOS R50 Mirrorless", baseValue: 46000 },
+    { name: "Nikon D5600 DSLR Kit", baseValue: 32000 },
+    { name: "GoPro HERO12 Black", baseValue: 24000 }
+  ]
+};
+
+const BUYBACK_AGE_OPTIONS = [
+  { id: "lt6m", label: "Under 6 months", factor: 0.82 },
+  { id: "6to12m", label: "6 – 12 months", factor: 0.70 },
+  { id: "1to2y", label: "1 – 2 years", factor: 0.54 },
+  { id: "2to3y", label: "2 – 3 years", factor: 0.38 },
+  { id: "gt3y", label: "Over 3 years", factor: 0.24 }
+];
+
+const BUYBACK_CONDITION_OPTIONS = [
+  { id: "flawless", label: "Flawless", desc: "Zero scratches or dents, 100% functional, strong battery health", factor: 1.0 },
+  { id: "good", label: "Good", desc: "Light surface marks from normal use, all features work normally", factor: 0.85 },
+  { id: "fair", label: "Fair", desc: "Visible scuffs or minor wear, screen & core functions intact", factor: 0.65 },
+  { id: "repair", label: "Needs Repair", desc: "Cracked glass, weak battery, or hardware/port issue", factor: 0.40 }
+];
+
+const BUYBACK_ACCESSORY_OPTIONS = [
+  { id: "box", label: "Original Box", bonus: 300 },
+  { id: "charger", label: "Original Charger / Cable", bonus: 500 },
+  { id: "bill", label: "Valid Purchase Invoice / Bill", bonus: 600 },
+  { id: "extras", label: "Original Strap / Carrying Case / Lens Cap", bonus: 400 }
+];
