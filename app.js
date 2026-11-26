@@ -44,7 +44,28 @@ const state = {
   networkErrorTimer: null,
   recentlyViewed: JSON.parse(localStorage.getItem('ck_recently_viewed')) || [],
   contextMenuProductId: null,
-  compareList: JSON.parse(localStorage.getItem('ck_compare_list')) || []
+  compareList: JSON.parse(localStorage.getItem('ck_compare_list')) || [],
+  aiChatHistory: JSON.parse(localStorage.getItem('ck_ai_chat')) || [],
+  aiDrawerOpen: false,
+  visualSearch: {
+    sampleId: null,
+    imageUrl: null,
+    imageLabel: '',
+    category: '',
+    color: '',
+    tags: []
+  },
+  buybackForm: {
+    categoryId: 'smartphones',
+    modelChoice: '',
+    customModel: '',
+    customPrice: '',
+    ageId: '6to12m',
+    conditionId: 'good',
+    accessories: [],
+    photos: []
+  },
+  buybackSubmissions: JSON.parse(localStorage.getItem('ck_buyback_submissions')) || []
 };
 
 // ================= THEME (LIGHT / DARK) =================
@@ -71,6 +92,7 @@ function initRouter() {
   // Top switcher
   document.getElementById('btn-switch-shop').addEventListener('click', () => switchSide('shop'));
   document.getElementById('btn-switch-manage').addEventListener('click', () => switchSide('manage'));
+  document.getElementById('btn-switch-buyback').addEventListener('click', () => switchSide('buyback'));
 
   // Info Mode Toggle
   document.getElementById('info-mode-toggle').addEventListener('change', (e) => {
@@ -92,6 +114,8 @@ function initRouter() {
       }
       // Also close any open modals/drawers
       closeAllDropdowns();
+      closeAiAssistant();
+      closeVisualSearchModal();
       document.getElementById('shortcuts-modal').classList.add('hidden');
       document.getElementById('command-palette-overlay').classList.add('hidden');
     }
@@ -168,9 +192,11 @@ function switchSide(side) {
   state.currentSide = side;
   document.getElementById('btn-switch-shop').classList.toggle('active', side === 'shop');
   document.getElementById('btn-switch-manage').classList.toggle('active', side === 'manage');
+  document.getElementById('btn-switch-buyback').classList.toggle('active', side === 'buyback');
 
   document.getElementById('shop-side').classList.toggle('hidden', side !== 'shop');
   document.getElementById('manage-side').classList.toggle('hidden', side !== 'manage');
+  document.getElementById('buyback-side').classList.toggle('hidden', side !== 'buyback');
 
   if (side === 'manage') {
     // Show skeleton loaders before rendering dashboard
@@ -181,6 +207,9 @@ function switchSide(side) {
       state.networkErrorShown = true;
       setTimeout(showNetworkErrorBanner, 1800);
     }
+  } else if (side === 'buyback') {
+    renderBuybackPage();
+    window.scrollTo(0, 0);
   } else {
     switchShopView(state.currentShopView);
   }
@@ -1627,13 +1656,16 @@ function initCookieConsent() {
 // Distinct from the navbar search bar: the palette jumps to ANY page or product,
 // while the navbar search only searches within the catalog listing.
 const COMMAND_PALETTE_PAGES = [
-  { label: 'Home', icon: '🏠', run: () => switchShopView('home') },
-  { label: 'Browse All Products', icon: '🔍', run: () => { state.filters.category = ''; state.filters.subcategory = ''; switchShopView('listing'); } },
-  { label: 'My Orders', icon: '📦', run: () => switchShopView('orders') },
-  { label: 'Wishlist', icon: '❤️', run: () => switchShopView('wishlist') },
-  { label: 'Account Settings', icon: '⚙️', run: () => switchShopView('settings') },
-  { label: 'Help Center / FAQ', icon: '❓', run: () => switchShopView('faq') },
-  { label: 'Activity', icon: '🔔', run: () => switchShopView('activity') }
+  { label: 'Home', icon: '🏠', run: () => { switchSide('shop'); switchShopView('home'); } },
+  { label: 'Browse All Products', icon: '🔍', run: () => { switchSide('shop'); state.filters.category = ''; state.filters.subcategory = ''; switchShopView('listing'); } },
+  { label: 'AI Shopping Assistant', icon: '✨', run: () => openAiAssistant() },
+  { label: 'Visual Product Search', icon: '📷', run: () => openVisualSearchModal() },
+  { label: 'Buy Back Plans (Electronics)', icon: '♻️', run: () => switchSide('buyback') },
+  { label: 'My Orders', icon: '📦', run: () => { switchSide('shop'); switchShopView('orders'); } },
+  { label: 'Wishlist', icon: '❤️', run: () => { switchSide('shop'); switchShopView('wishlist'); } },
+  { label: 'Account Settings', icon: '⚙️', run: () => { switchSide('shop'); switchShopView('settings'); } },
+  { label: 'Help Center / FAQ', icon: '❓', run: () => { switchSide('shop'); switchShopView('faq'); } },
+  { label: 'Activity', icon: '🔔', run: () => { switchSide('shop'); switchShopView('activity'); } }
 ];
 
 function initCommandPalette() {
@@ -2725,6 +2757,9 @@ window.addEventListener('DOMContentLoaded', () => {
   applyIconSet();
   initContextMenu();
   initScrollEffects();
+  initAiAssistant();
+  initVisualSearch();
+  initBuybackPage();
   renderCompareBar();
   document.getElementById('btn-compare-view').onclick = () => switchShopView('compare');
   document.getElementById('btn-compare-clear').onclick = () => {
@@ -3302,7 +3337,10 @@ function addTooltipsToIconButtons() {
     'btn-close-confirm': 'Close',
     'btn-close-checkout': 'Close Checkout',
     'btn-close-product': 'Close',
-    'btn-close-cat-modal': 'Close'
+    'btn-close-cat-modal': 'Close',
+    'btn-visual-search': 'Visual Product Search',
+    'btn-close-ai-assistant': 'Close AI Assistant',
+    'btn-close-visual-search': 'Close Visual Search'
   };
 
   for (const [id, tooltip] of Object.entries(tooltipMap)) {
@@ -3311,4 +3349,1130 @@ function addTooltipsToIconButtons() {
       el.setAttribute('data-tooltip', tooltip);
     }
   }
+}
+
+// ================= SHARED PROTOTYPE HELPERS =================
+function escapeHTML(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function resizeImageFileToDataUrl(file, maxDim = 320) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(reader.result);
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function setupDropzone(zoneEl, onFiles) {
+  if (!zoneEl) return;
+  zoneEl.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    zoneEl.classList.add('drag-over');
+  });
+  zoneEl.addEventListener('dragleave', () => {
+    zoneEl.classList.remove('drag-over');
+  });
+  zoneEl.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zoneEl.classList.remove('drag-over');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      onFiles(Array.from(e.dataTransfer.files));
+    }
+  });
+}
+
+// ================= 1. AI SHOPPING ASSISTANT (SIMULATED) =================
+function saveAiChat() {
+  localStorage.setItem('ck_ai_chat', JSON.stringify(state.aiChatHistory.slice(-20)));
+}
+
+function openAiAssistant() {
+  closeAllDropdowns();
+  state.aiDrawerOpen = true;
+  const drawer = document.getElementById('ai-assistant-drawer');
+  const backdrop = document.getElementById('ai-assistant-backdrop');
+  if (!drawer || !backdrop) return;
+  drawer.classList.add('open');
+  drawer.setAttribute('aria-hidden', 'false');
+  backdrop.classList.remove('hidden');
+  renderAiChatMessages();
+  const input = document.getElementById('ai-chat-input');
+  if (input) setTimeout(() => input.focus(), 120);
+}
+
+function closeAiAssistant() {
+  state.aiDrawerOpen = false;
+  const drawer = document.getElementById('ai-assistant-drawer');
+  const backdrop = document.getElementById('ai-assistant-backdrop');
+  if (drawer) {
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+  }
+  if (backdrop) backdrop.classList.add('hidden');
+}
+
+function parseAiShoppingQuery(rawQuery) {
+  const q = rawQuery.trim().toLowerCase();
+  let priceMax = null;
+  let priceMin = null;
+
+  const betweenMatch = q.match(/between\s*(?:₹|rs\.?\s*)?(\d+)\s*(?:and|to|-)\s*(?:₹|rs\.?\s*)?(\d+)/i);
+  if (betweenMatch) {
+    priceMin = Math.min(parseInt(betweenMatch[1], 10), parseInt(betweenMatch[2], 10));
+    priceMax = Math.max(parseInt(betweenMatch[1], 10), parseInt(betweenMatch[2], 10));
+  } else {
+    const underMatch = q.match(/(?:under|below|less than|upto|up to|within|max)\s*(?:₹|rs\.?\s*)?(\d+)/i);
+    if (underMatch) priceMax = parseInt(underMatch[1], 10);
+
+    const overMatch = q.match(/(?:above|over|more than|min)\s*(?:₹|rs\.?\s*)?(\d+)/i);
+    if (overMatch) priceMin = parseInt(overMatch[1], 10);
+  }
+
+  let matchedCategory = '';
+  for (const [catName, synonyms] of Object.entries(AI_CATEGORY_SYNONYMS)) {
+    if (synonyms.some(word => q.includes(word))) {
+      matchedCategory = catName;
+      break;
+    }
+  }
+
+  const wantsTopRated = /top\s*rated|best|popular|highest\s*rated|good\s*rating/.test(q);
+  const wantsCheapest = /cheap|cheapest|budget|affordable|lowest|deal|deals/.test(q);
+  const inStockOnly = !/out of stock|sold out/.test(q);
+
+  // Extract remaining meaningful keywords
+  const stopWords = new Set([
+    'show', 'me', 'find', 'get', 'want', 'need', 'looking', 'for', 'buy', 'suggest',
+    'recommend', 'recommendations', 'some', 'any', 'the', 'a', 'an', 'in', 'with',
+    'under', 'below', 'less', 'than', 'upto', 'up', 'to', 'within', 'max', 'above',
+    'over', 'more', 'min', 'between', 'and', 'rs', 'inr', 'top', 'rated', 'best',
+    'popular', 'highest', 'cheap', 'cheapest', 'budget', 'affordable', 'gifts', 'gift',
+    'items', 'products', 'product', 'options', 'good', 'deals', 'deal'
+  ]);
+  const tokens = q
+    .replace(/[₹,?!.]/g, ' ')
+    .split(/\s+/)
+    .filter(tok => tok.length > 1 && !/^\d+$/.test(tok) && !stopWords.has(tok));
+
+  let candidates = state.products.filter(p => (inStockOnly ? p.inStock : true));
+
+  if (matchedCategory) {
+    candidates = candidates.filter(p => p.category === matchedCategory);
+  }
+  if (priceMin !== null) {
+    candidates = candidates.filter(p => p.price >= priceMin);
+  }
+  if (priceMax !== null) {
+    candidates = candidates.filter(p => p.price <= priceMax);
+  }
+
+  // Filter further by remaining keywords if any narrow down meaningfully
+  if (tokens.length > 0) {
+    const keywordMatches = candidates.filter(p => {
+      const haystack = `${p.name} ${p.brand} ${p.category} ${p.subcategory} ${p.leafcategory} ${p.description}`.toLowerCase();
+      return tokens.some(tok => haystack.includes(tok));
+    });
+    if (keywordMatches.length > 0) {
+      candidates = keywordMatches;
+    } else if (!matchedCategory && priceMax === null && priceMin === null) {
+      candidates = [];
+    }
+  }
+
+  let sortBy = 'popularity';
+  if (wantsTopRated) {
+    candidates.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
+    sortBy = 'rating';
+  } else if (wantsCheapest) {
+    candidates.sort((a, b) => a.price - b.price);
+    sortBy = 'price-low-high';
+  } else {
+    candidates.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.rating - a.rating);
+  }
+
+  const recs = candidates.slice(0, 4);
+  const parts = [];
+  if (matchedCategory) parts.push(matchedCategory);
+  if (priceMin !== null && priceMax !== null) parts.push(`₹${priceMin.toLocaleString('en-IN')}–₹${priceMax.toLocaleString('en-IN')}`);
+  else if (priceMax !== null) parts.push(`under ₹${priceMax.toLocaleString('en-IN')}`);
+  else if (priceMin !== null) parts.push(`above ₹${priceMin.toLocaleString('en-IN')}`);
+  if (wantsTopRated) parts.push('top-rated');
+
+  let replyText;
+  if (recs.length > 0) {
+    const summaryLabel = parts.length > 0 ? parts.join(' • ') : 'your request';
+    const verb = recs.length === 1 ? 'is' : 'are';
+    replyText = `Here ${verb} ${recs.length} catalog pick${recs.length > 1 ? 's' : ''} matching ${summaryLabel}:`;
+  } else {
+    const fallbackNote = priceMax !== null
+      ? `I couldn't find in-stock items matching "${rawQuery}" within ₹${priceMax.toLocaleString('en-IN')}.`
+      : `I couldn't find an exact catalog match for "${rawQuery}".`;
+    replyText = `${fallbackNote} Try a broader budget or pick a category like Electronics, Clothing, Home Goods, Groceries, or Sports & Fitness.`;
+  }
+
+  return {
+    text: replyText,
+    productIds: recs.map(p => p.id),
+    filterPatch: recs.length > 0 ? {
+      category: matchedCategory,
+      priceMin: priceMin || 0,
+      priceMax: priceMax || 10000,
+      sortBy,
+      search: (!matchedCategory && tokens.length > 0) ? tokens[0] : ''
+    } : null
+  };
+}
+
+function applyAiFilterToListing(patch) {
+  switchSide('shop');
+  state.filters.category = patch.category || '';
+  state.filters.subcategory = '';
+  state.filters.brands = [];
+  state.filters.search = patch.search || '';
+  state.listingPage = 1;
+
+  const searchInput = document.getElementById('search-input');
+  if (searchInput) searchInput.value = state.filters.search;
+  const minSlider = document.getElementById('price-min');
+  const maxSlider = document.getElementById('price-max');
+  const minVal = document.getElementById('price-min-val');
+  const maxVal = document.getElementById('price-max-val');
+  const sortSel = document.getElementById('sort-dropdown');
+
+  if (minSlider) minSlider.value = patch.priceMin || 0;
+  if (minVal) minVal.innerText = patch.priceMin || 0;
+  if (maxSlider) maxSlider.value = patch.priceMax || 10000;
+  if (maxVal) maxVal.innerText = patch.priceMax || 10000;
+  if (sortSel) sortSel.value = patch.sortBy || 'popularity';
+
+  closeAiAssistant();
+  switchShopView('listing');
+}
+
+function renderAiChatMessages() {
+  const container = document.getElementById('ai-chat-messages');
+  if (!container) return;
+
+  if (state.aiChatHistory.length === 0) {
+    state.aiChatHistory.push({
+      role: 'bot',
+      text: 'Hi! I am ComponentKart\'s simulated Shopping Assistant. Tell me your budget or what you\'re shopping for (e.g., "wireless earbuds under ₹1500" or "top rated clothing") and I\'ll suggest matching catalog products.',
+      productIds: [],
+      filterPatch: null
+    });
+    saveAiChat();
+  }
+
+  container.innerHTML = state.aiChatHistory.map((msg, idx) => {
+    const cardsHtml = (msg.productIds || [])
+      .map(id => state.products.find(p => p.id === id))
+      .filter(Boolean)
+      .map(p => `
+        <div class="ai-rec-card" data-product-id="${p.id}">
+          <div class="ai-rec-thumb" style="background: ${p.image}">📦</div>
+          <div class="ai-rec-info">
+            <div class="ai-rec-title">${escapeHTML(p.name)}</div>
+            <div class="ai-rec-meta">
+              <span class="ai-rec-price">₹${p.price.toLocaleString('en-IN')}</span>
+              <span>★ ${p.rating}</span>
+              <span>${escapeHTML(p.category)}</span>
+            </div>
+          </div>
+          <button type="button" class="primary-btn ai-rec-add-btn" data-id="${p.id}" ${!p.inStock ? 'disabled' : ''}>
+            ${p.inStock ? '+ Cart' : 'Sold Out'}
+          </button>
+        </div>
+      `).join('');
+
+    const jumpBtnHtml = msg.filterPatch
+      ? `<button type="button" class="secondary-btn ai-filter-jump-btn" data-msg-idx="${idx}">View matching items in catalog →</button>`
+      : '';
+
+    return `
+      <div class="ai-msg-row ${msg.role}">
+        <div class="ai-msg-bubble">${escapeHTML(msg.text)}</div>
+        ${cardsHtml ? `<div class="ai-recs-list">${cardsHtml}</div>` : ''}
+        ${jumpBtnHtml}
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.ai-rec-card').forEach(card => {
+    card.onclick = () => {
+      const id = parseInt(card.dataset.productId, 10);
+      switchSide('shop');
+      switchShopView('detail', { id });
+      closeAiAssistant();
+    };
+  });
+
+  container.querySelectorAll('.ai-rec-add-btn').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      if (btn.disabled) return;
+      const id = parseInt(btn.dataset.id, 10);
+      addToCart(id, 1);
+      showToast('🛒 Added recommended item to cart.');
+    };
+  });
+
+  container.querySelectorAll('.ai-filter-jump-btn').forEach(btn => {
+    btn.onclick = () => {
+      const msg = state.aiChatHistory[parseInt(btn.dataset.msgIdx, 10)];
+      if (msg && msg.filterPatch) applyAiFilterToListing(msg.filterPatch);
+    };
+  });
+
+  container.scrollTop = container.scrollHeight;
+}
+
+function sendAiUserPrompt(promptText) {
+  const clean = promptText.trim();
+  if (!clean) return;
+
+  state.aiChatHistory.push({ role: 'user', text: clean, productIds: [], filterPatch: null });
+  saveAiChat();
+  renderAiChatMessages();
+
+  const container = document.getElementById('ai-chat-messages');
+  const typingEl = document.createElement('div');
+  typingEl.className = 'ai-msg-row bot';
+  typingEl.innerHTML = '<div class="ai-typing-indicator"><span></span><span></span><span></span></div>';
+  container.appendChild(typingEl);
+  container.scrollTop = container.scrollHeight;
+
+  setTimeout(() => {
+    const response = parseAiShoppingQuery(clean);
+    state.aiChatHistory.push({
+      role: 'bot',
+      text: response.text,
+      productIds: response.productIds,
+      filterPatch: response.filterPatch
+    });
+    saveAiChat();
+    renderAiChatMessages();
+  }, 350);
+}
+
+function initAiAssistant() {
+  const promptsEl = document.getElementById('ai-quick-prompts');
+  if (promptsEl) {
+    promptsEl.innerHTML = AI_ASSISTANT_PROMPTS.map(p => `
+      <button type="button" class="ai-prompt-chip" data-query="${escapeHTML(p.query)}">${escapeHTML(p.label)}</button>
+    `).join('');
+    promptsEl.querySelectorAll('.ai-prompt-chip').forEach(chip => {
+      chip.onclick = () => sendAiUserPrompt(chip.dataset.query);
+    });
+  }
+
+  const openBtn = document.getElementById('btn-ai-assistant');
+  if (openBtn) openBtn.onclick = () => openAiAssistant();
+
+  const mobileOpenBtn = document.getElementById('btn-mobile-ai-assistant');
+  if (mobileOpenBtn) {
+    mobileOpenBtn.onclick = () => {
+      document.getElementById('mobile-drawer').classList.add('hidden');
+      openAiAssistant();
+    };
+  }
+
+  const closeBtn = document.getElementById('btn-close-ai-assistant');
+  if (closeBtn) closeBtn.onclick = () => closeAiAssistant();
+
+  const backdrop = document.getElementById('ai-assistant-backdrop');
+  if (backdrop) backdrop.onclick = () => closeAiAssistant();
+
+  const clearBtn = document.getElementById('btn-ai-clear-chat');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      state.aiChatHistory = [];
+      localStorage.removeItem('ck_ai_chat');
+      renderAiChatMessages();
+      showToast('✨ Assistant chat cleared.', 'info');
+    };
+  }
+
+  const form = document.getElementById('ai-chat-form');
+  const input = document.getElementById('ai-chat-input');
+  if (form && input) {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      sendAiUserPrompt(val);
+    };
+  }
+}
+
+// ================= 2. VISUAL PRODUCT SEARCH (FRONTEND PROTOTYPE) =================
+function getProductVisualMeta(product) {
+  if (VISUAL_PRODUCT_META[product.id]) return VISUAL_PRODUCT_META[product.id];
+  const fallbackByCat = {
+    "Electronics": { color: "blue", tags: ["Audio", "Wireless"] },
+    "Clothing": { color: "rose", tags: ["Apparel"] },
+    "Home Goods": { color: "purple", tags: ["Kitchen", "Home Decor"] },
+    "Groceries": { color: "amber", tags: ["Daily Essentials"] },
+    "Sports & Fitness": { color: "emerald", tags: ["Fitness"] }
+  };
+  return fallbackByCat[product.category] || { color: "blue", tags: [] };
+}
+
+function sampleDominantSwatchFromImage(imgEl) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 24;
+  canvas.height = 24;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(imgEl, 0, 0, 24, 24);
+  const data = ctx.getImageData(0, 0, 24, 24).data;
+
+  let rSum = 0, gSum = 0, bSum = 0, count = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+    if (a < 128) continue;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    // Prefer colorful pixels over pure white backgrounds
+    if (max > 240 && min > 230) continue;
+    rSum += r; gSum += g; bSum += b; count++;
+  }
+  if (count === 0) return VISUAL_COLOR_SWATCHES[0];
+
+  const avg = [rSum / count, gSum / count, bSum / count];
+  let bestSwatch = VISUAL_COLOR_SWATCHES[0];
+  let bestDist = Infinity;
+  VISUAL_COLOR_SWATCHES.forEach(sw => {
+    const d = Math.hypot(avg[0] - sw.rgb[0], avg[1] - sw.rgb[1], avg[2] - sw.rgb[2]);
+    if (d < bestDist) {
+      bestDist = d;
+      bestSwatch = sw;
+    }
+  });
+  return bestSwatch;
+}
+
+function syncVisualControlsUI() {
+  const catSel = document.getElementById('visual-attr-category');
+  if (catSel) catSel.value = state.visualSearch.category || '';
+
+  document.querySelectorAll('.visual-swatch-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.color === state.visualSearch.color);
+  });
+  document.querySelectorAll('.visual-tag-chip').forEach(chip => {
+    chip.classList.toggle('active', state.visualSearch.tags.includes(chip.dataset.tag));
+  });
+  document.querySelectorAll('.visual-sample-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.sampleId === state.visualSearch.sampleId);
+  });
+}
+
+function computeVisualMatches() {
+  const { category, color, tags } = state.visualSearch;
+  const selectedSwatch = VISUAL_COLOR_SWATCHES.find(s => s.id === color);
+
+  const scored = state.products.map(p => {
+    const meta = getProductVisualMeta(p);
+    let score = 20;
+    const reasons = [];
+
+    if (category) {
+      if (p.category === category) {
+        score += 38;
+        reasons.push(p.category);
+      } else {
+        score -= 10;
+      }
+    }
+
+    if (color) {
+      if (meta.color === color) {
+        score += 28;
+        reasons.push(`${selectedSwatch ? selectedSwatch.label : color} tone`);
+      } else if (selectedSwatch) {
+        const prodSwatch = VISUAL_COLOR_SWATCHES.find(s => s.id === meta.color);
+        if (prodSwatch) {
+          const dist = Math.hypot(
+            selectedSwatch.rgb[0] - prodSwatch.rgb[0],
+            selectedSwatch.rgb[1] - prodSwatch.rgb[1],
+            selectedSwatch.rgb[2] - prodSwatch.rgb[2]
+          );
+          if (dist < 135) {
+            score += 14;
+            reasons.push('Similar color');
+          }
+        }
+      }
+    }
+
+    if (tags.length > 0) {
+      const overlap = tags.filter(t => meta.tags.includes(t));
+      if (overlap.length > 0) {
+        score += Math.min(30, overlap.length * 16);
+        reasons.push(overlap.join(', '));
+      }
+    }
+
+    if (p.featured) score += 4;
+    if (!p.inStock) score -= 5;
+
+    const pct = Math.max(32, Math.min(98, Math.round(score)));
+    return {
+      product: p,
+      pct,
+      reason: reasons.length > 0 ? `Matched: ${reasons.join(' • ')}` : `${p.category} • Catalog item`
+    };
+  });
+
+  scored.sort((a, b) => b.pct - a.pct || b.product.rating - a.product.rating);
+  return scored.slice(0, 8);
+}
+
+function renderVisualMatches() {
+  const grid = document.getElementById('visual-matches-grid');
+  const countEl = document.getElementById('visual-results-count');
+  if (!grid || !countEl) return;
+
+  const hasCriteria = Boolean(
+    state.visualSearch.sampleId ||
+    state.visualSearch.imageUrl ||
+    state.visualSearch.category ||
+    state.visualSearch.color ||
+    state.visualSearch.tags.length > 0
+  );
+
+  if (!hasCriteria) {
+    countEl.textContent = 'Select a photo, sample image, or attributes above to see ranked matches';
+    grid.innerHTML = '';
+    return;
+  }
+
+  const matches = computeVisualMatches();
+  countEl.textContent = `Showing top ${matches.length} ranked catalog matches`;
+  grid.innerHTML = matches.map(({ product: p, pct, reason }) => `
+    <div class="visual-match-card" data-id="${p.id}">
+      <div class="visual-match-thumb" style="background: ${p.image}">
+        <span>📦</span>
+        <span class="visual-match-score">${pct}% match</span>
+      </div>
+      <div class="visual-match-body">
+        <h5>${escapeHTML(p.name)}</h5>
+        <span class="visual-match-reason">${escapeHTML(reason)}</span>
+        <div class="visual-match-footer">
+          <strong class="text-indigo">₹${p.price.toLocaleString('en-IN')}</strong>
+          <button type="button" class="primary-btn ai-rec-add-btn visual-add-btn" data-id="${p.id}" ${!p.inStock ? 'disabled' : ''}>
+            ${p.inStock ? 'Add to Cart' : 'Sold Out'}
+          </button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.visual-match-card').forEach(card => {
+    card.onclick = () => {
+      const id = parseInt(card.dataset.id, 10);
+      closeVisualSearchModal();
+      switchSide('shop');
+      switchShopView('detail', { id });
+    };
+  });
+
+  grid.querySelectorAll('.visual-add-btn').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      if (btn.disabled) return;
+      addToCart(parseInt(btn.dataset.id, 10), 1);
+      showToast('🛒 Added matched item to cart.');
+    };
+  });
+}
+
+function selectVisualSample(sampleId) {
+  const sample = VISUAL_SEARCH_SAMPLES.find(s => s.id === sampleId);
+  if (!sample) return;
+
+  state.visualSearch.sampleId = sample.id;
+  state.visualSearch.imageUrl = null;
+  state.visualSearch.imageLabel = sample.label;
+  state.visualSearch.category = sample.category;
+  state.visualSearch.color = sample.color;
+  state.visualSearch.tags = [...sample.tags];
+
+  document.getElementById('visual-preview-placeholder').classList.add('hidden');
+  document.getElementById('visual-preview-active').classList.remove('hidden');
+  const img = document.getElementById('visual-preview-img');
+  img.classList.add('hidden');
+  const tile = document.getElementById('visual-preview-sample-tile');
+  tile.classList.remove('hidden');
+  tile.style.background = sample.gradient;
+  tile.textContent = sample.icon;
+
+  document.getElementById('visual-preview-label').textContent = `Sample: ${sample.label}`;
+  document.getElementById('visual-analysis-status').textContent =
+    `Sample preset applied (${sample.category}, ${sample.tags.join(', ')}). Refine attributes below to re-rank.`;
+
+  syncVisualControlsUI();
+  renderVisualMatches();
+}
+
+function handleVisualFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('⚠️ Please choose a valid image file (PNG, JPG, WebP).', 'warning');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = reader.result;
+    const img = document.getElementById('visual-preview-img');
+    const tile = document.getElementById('visual-preview-sample-tile');
+    document.getElementById('visual-preview-placeholder').classList.add('hidden');
+    document.getElementById('visual-preview-active').classList.remove('hidden');
+    tile.classList.add('hidden');
+    img.classList.remove('hidden');
+
+    img.onload = () => {
+      const swatch = sampleDominantSwatchFromImage(img);
+      const fname = file.name.toLowerCase();
+      let inferredCat = '';
+      for (const [catName, synonyms] of Object.entries(AI_CATEGORY_SYNONYMS)) {
+        if (synonyms.some(w => fname.includes(w))) {
+          inferredCat = catName;
+          break;
+        }
+      }
+
+      state.visualSearch.sampleId = null;
+      state.visualSearch.imageUrl = dataUrl;
+      state.visualSearch.imageLabel = file.name;
+      state.visualSearch.color = swatch.id;
+      if (inferredCat) state.visualSearch.category = inferredCat;
+
+      document.getElementById('visual-preview-label').textContent = file.name;
+      document.getElementById('visual-analysis-status').textContent =
+        `Prototype color sampler detected ~${swatch.label}. Select category & tags below to refine ranked matches.`;
+
+      syncVisualControlsUI();
+      renderVisualMatches();
+    };
+    img.src = dataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetVisualSearch() {
+  state.visualSearch = { sampleId: null, imageUrl: null, imageLabel: '', category: '', color: '', tags: [] };
+  const fileInput = document.getElementById('visual-search-file-input');
+  if (fileInput) fileInput.value = '';
+  document.getElementById('visual-preview-placeholder').classList.remove('hidden');
+  document.getElementById('visual-preview-active').classList.add('hidden');
+  document.getElementById('visual-analysis-status').textContent =
+    'Select a sample or upload an image to prefill attributes, or pick attributes directly.';
+  syncVisualControlsUI();
+  renderVisualMatches();
+}
+
+function openVisualSearchModal() {
+  closeAllDropdowns();
+  document.getElementById('visual-search-modal').classList.remove('hidden');
+  syncVisualControlsUI();
+  renderVisualMatches();
+}
+
+function closeVisualSearchModal() {
+  const modal = document.getElementById('visual-search-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function initVisualSearch() {
+  // Populate samples, swatches, and tags
+  const samplesGrid = document.getElementById('visual-samples-grid');
+  if (samplesGrid) {
+    samplesGrid.innerHTML = VISUAL_SEARCH_SAMPLES.map(s => `
+      <button type="button" class="visual-sample-btn" data-sample-id="${s.id}">
+        <span class="visual-sample-swatch" style="background: ${s.gradient}">${s.icon}</span>
+        <span>${escapeHTML(s.label)}</span>
+      </button>
+    `).join('');
+    samplesGrid.querySelectorAll('.visual-sample-btn').forEach(btn => {
+      btn.onclick = () => selectVisualSample(btn.dataset.sampleId);
+    });
+  }
+
+  const swatchesEl = document.getElementById('visual-color-swatches');
+  if (swatchesEl) {
+    swatchesEl.innerHTML = VISUAL_COLOR_SWATCHES.map(sw => `
+      <button type="button" class="visual-swatch-btn" data-color="${sw.id}">
+        <span class="swatch-dot" style="background: ${sw.hex}"></span>
+        <span>${escapeHTML(sw.label)}</span>
+      </button>
+    `).join('');
+    swatchesEl.querySelectorAll('.visual-swatch-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.visualSearch.color = state.visualSearch.color === btn.dataset.color ? '' : btn.dataset.color;
+        syncVisualControlsUI();
+        renderVisualMatches();
+      };
+    });
+  }
+
+  const tagsEl = document.getElementById('visual-tags-list');
+  if (tagsEl) {
+    tagsEl.innerHTML = VISUAL_ATTRIBUTE_TAGS.map(tag => `
+      <button type="button" class="visual-tag-chip" data-tag="${escapeHTML(tag)}">${escapeHTML(tag)}</button>
+    `).join('');
+    tagsEl.querySelectorAll('.visual-tag-chip').forEach(chip => {
+      chip.onclick = () => {
+        const tag = chip.dataset.tag;
+        const idx = state.visualSearch.tags.indexOf(tag);
+        if (idx > -1) state.visualSearch.tags.splice(idx, 1);
+        else state.visualSearch.tags.push(tag);
+        syncVisualControlsUI();
+        renderVisualMatches();
+      };
+    });
+  }
+
+  const catSel = document.getElementById('visual-attr-category');
+  if (catSel) {
+    catSel.onchange = () => {
+      state.visualSearch.category = catSel.value;
+      renderVisualMatches();
+    };
+  }
+
+  const fileInput = document.getElementById('visual-search-file-input');
+  if (fileInput) {
+    fileInput.onchange = () => {
+      if (fileInput.files && fileInput.files[0]) handleVisualFile(fileInput.files[0]);
+    };
+  }
+  setupDropzone(document.getElementById('visual-upload-dropzone'), (files) => handleVisualFile(files[0]));
+
+  document.getElementById('btn-visual-search').onclick = () => openVisualSearchModal();
+  const listingBtn = document.getElementById('btn-listing-visual-search');
+  if (listingBtn) listingBtn.onclick = () => openVisualSearchModal();
+
+  const mobileBtn = document.getElementById('btn-mobile-visual-search');
+  if (mobileBtn) {
+    mobileBtn.onclick = () => {
+      document.getElementById('mobile-drawer').classList.add('hidden');
+      openVisualSearchModal();
+    };
+  }
+
+  document.getElementById('btn-close-visual-search').onclick = () => closeVisualSearchModal();
+  document.getElementById('btn-visual-reset').onclick = () => resetVisualSearch();
+  document.getElementById('btn-visual-run-match').onclick = () => renderVisualMatches();
+}
+
+// ================= 3. BUY BACK PLANS (STANDALONE ELECTRONICS PAGE) =================
+function saveBuybackSubmissions() {
+  localStorage.setItem('ck_buyback_submissions', JSON.stringify(state.buybackSubmissions));
+}
+
+function getBuybackModelBaseValue() {
+  const catId = state.buybackForm.categoryId;
+  const models = BUYBACK_MODELS_BY_CATEGORY[catId] || [];
+  if (state.buybackForm.modelChoice === '__custom__') {
+    const customNum = parseInt(state.buybackForm.customPrice, 10);
+    if (!isNaN(customNum) && customNum >= 1000) return Math.round(customNum * 0.78);
+    const cat = BUYBACK_ELIGIBLE_CATEGORIES.find(c => c.id === catId);
+    return cat ? cat.defaultBase : 15000;
+  }
+  const found = models.find(m => m.name === state.buybackForm.modelChoice);
+  return found ? found.baseValue : (models[0] ? models[0].baseValue : 15000);
+}
+
+function calculateBuybackQuote() {
+  const baseValue = getBuybackModelBaseValue();
+  const ageOpt = BUYBACK_AGE_OPTIONS.find(a => a.id === state.buybackForm.ageId) || BUYBACK_AGE_OPTIONS[1];
+  const condOpt = BUYBACK_CONDITION_OPTIONS.find(c => c.id === state.buybackForm.conditionId) || BUYBACK_CONDITION_OPTIONS[1];
+
+  const accessoryBonusRaw = state.buybackForm.accessories.reduce((sum, accId) => {
+    const acc = BUYBACK_ACCESSORY_OPTIONS.find(a => a.id === accId);
+    return sum + (acc ? acc.bonus : 0);
+  }, 0);
+
+  const depreciated = baseValue * ageOpt.factor * condOpt.factor;
+  const maxAllowedTotal = Math.round(baseValue * 0.9);
+  const rawTotal = Math.min(maxAllowedTotal, Math.max(300, Math.round((depreciated + accessoryBonusRaw) / 50) * 50));
+
+  const catObj = BUYBACK_ELIGIBLE_CATEGORIES.find(c => c.id === state.buybackForm.categoryId);
+  const modelLabel = state.buybackForm.modelChoice === '__custom__'
+    ? (state.buybackForm.customModel.trim() || `Custom ${catObj ? catObj.label : 'Device'}`)
+    : (state.buybackForm.customModel.trim()
+      ? `${state.buybackForm.modelChoice} (${state.buybackForm.customModel.trim()})`
+      : state.buybackForm.modelChoice);
+
+  return {
+    baseValue,
+    ageOpt,
+    condOpt,
+    accessoryBonus: accessoryBonusRaw,
+    total: rawTotal,
+    categoryLabel: catObj ? catObj.label : 'Electronics',
+    modelLabel
+  };
+}
+
+function renderBuybackValuation() {
+  const quote = calculateBuybackQuote();
+  document.getElementById('buyback-estimated-total').innerText = quote.total.toLocaleString('en-IN');
+  document.getElementById('buyback-device-summary').innerText =
+    `${quote.categoryLabel} • ${quote.modelLabel} • ${quote.ageOpt.label} • ${quote.condOpt.label}`;
+  document.getElementById('val-base').innerText = `₹${quote.baseValue.toLocaleString('en-IN')}`;
+  document.getElementById('val-age').innerText = `${Math.round(quote.ageOpt.factor * 100)}% retained`;
+  document.getElementById('val-condition').innerText = `${Math.round(quote.condOpt.factor * 100)}%`;
+  document.getElementById('val-accessories').innerText = `+₹${quote.accessoryBonus.toLocaleString('en-IN')}`;
+}
+
+function renderBuybackModels() {
+  const select = document.getElementById('buyback-model-select');
+  if (!select) return;
+  const models = BUYBACK_MODELS_BY_CATEGORY[state.buybackForm.categoryId] || [];
+
+  select.innerHTML = [
+    ...models.map(m => `<option value="${escapeHTML(m.name)}">${escapeHTML(m.name)}</option>`),
+    '<option value="__custom__">Other / Custom Model</option>'
+  ].join('');
+
+  if (state.buybackForm.modelChoice !== '__custom__' && !models.some(m => m.name === state.buybackForm.modelChoice)) {
+    state.buybackForm.modelChoice = models[0] ? models[0].name : '__custom__';
+  }
+  select.value = state.buybackForm.modelChoice;
+
+  const customPriceGroup = document.getElementById('buyback-custom-price-group');
+  if (customPriceGroup) {
+    customPriceGroup.classList.toggle('hidden', state.buybackForm.modelChoice !== '__custom__');
+  }
+}
+
+function renderBuybackPhotoPreviews() {
+  const grid = document.getElementById('buyback-photo-previews');
+  if (!grid) return;
+
+  grid.innerHTML = state.buybackForm.photos.map((photo, idx) => `
+    <div class="buyback-photo-thumb">
+      <img src="${photo.dataUrl}" alt="${escapeHTML(photo.name)}">
+      <button type="button" class="buyback-photo-remove" data-idx="${idx}" title="Remove photo">&times;</button>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.buyback-photo-remove').forEach(btn => {
+    btn.onclick = () => {
+      state.buybackForm.photos.splice(parseInt(btn.dataset.idx, 10), 1);
+      renderBuybackPhotoPreviews();
+    };
+  });
+}
+
+async function handleBuybackPhotos(files) {
+  const errEl = document.getElementById('err-buyback-photos');
+  if (errEl) errEl.classList.add('hidden');
+
+  for (const file of files) {
+    if (state.buybackForm.photos.length >= 4) {
+      showToast('⚠️ Maximum 4 device photos allowed per request.', 'warning');
+      break;
+    }
+    if (!file.type.startsWith('image/')) {
+      showToast(`⚠️ Skipped "${file.name}" — only image files are allowed.`, 'warning');
+      continue;
+    }
+    const dataUrl = await resizeImageFileToDataUrl(file, 320);
+    state.buybackForm.photos.push({ name: file.name, dataUrl });
+  }
+  renderBuybackPhotoPreviews();
+}
+
+function renderBuybackSubmissions() {
+  const list = document.getElementById('buyback-submissions-list');
+  const empty = document.getElementById('buyback-submissions-empty');
+  if (!list || !empty) return;
+
+  if (state.buybackSubmissions.length === 0) {
+    list.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+
+  empty.classList.add('hidden');
+  list.innerHTML = state.buybackSubmissions.map(sub => `
+    <article class="buyback-submission-card">
+      <div class="buyback-sub-header">
+        <div>
+          <strong>${escapeHTML(sub.modelName)}</strong>
+          <div class="buyback-sub-meta">${escapeHTML(sub.categoryLabel)} • ${escapeHTML(sub.ageLabel)} • ${escapeHTML(sub.conditionLabel)}</div>
+        </div>
+        <span class="buyback-sub-price">₹${sub.estimatedValue.toLocaleString('en-IN')}</span>
+      </div>
+      <div class="buyback-sub-meta">
+        Accessories: ${sub.accessories.length > 0 ? escapeHTML(sub.accessories.join(', ')) : 'None'}
+      </div>
+      <div class="buyback-sub-thumbs">
+        ${sub.photos.map(ph => `<img src="${ph.dataUrl}" alt="${escapeHTML(ph.name)}">`).join('')}
+      </div>
+      <div class="buyback-sub-footer">
+        <span class="prototype-badge-sm">Simulated Quote • ${escapeHTML(sub.date)}</span>
+        <button type="button" class="text-link-btn text-danger btn-remove-buyback" data-id="${sub.id}">Remove</button>
+      </div>
+    </article>
+  `).join('');
+
+  list.querySelectorAll('.btn-remove-buyback').forEach(btn => {
+    btn.onclick = () => {
+      const id = parseInt(btn.dataset.id, 10);
+      state.buybackSubmissions = state.buybackSubmissions.filter(s => s.id !== id);
+      saveBuybackSubmissions();
+      renderBuybackSubmissions();
+      showToast('🗑️ Buyback request removed.', 'info');
+    };
+  });
+}
+
+function renderBuybackPage() {
+  // Categories
+  const catGrid = document.getElementById('buyback-category-grid');
+  if (catGrid) {
+    catGrid.innerHTML = BUYBACK_ELIGIBLE_CATEGORIES.map(cat => `
+      <button type="button" class="buyback-cat-card ${state.buybackForm.categoryId === cat.id ? 'active' : ''}" data-cat-id="${cat.id}">
+        <span class="buyback-cat-icon">${cat.icon}</span>
+        <span>${escapeHTML(cat.label)}</span>
+      </button>
+    `).join('');
+
+    catGrid.querySelectorAll('.buyback-cat-card').forEach(btn => {
+      btn.onclick = () => {
+        state.buybackForm.categoryId = btn.dataset.catId;
+        state.buybackForm.modelChoice = '';
+        renderBuybackPage();
+      };
+    });
+  }
+
+  // Models
+  renderBuybackModels();
+
+  // Age options
+  const ageSel = document.getElementById('buyback-age-select');
+  if (ageSel) {
+    ageSel.innerHTML = BUYBACK_AGE_OPTIONS.map(a => `
+      <option value="${a.id}" ${state.buybackForm.ageId === a.id ? 'selected' : ''}>${escapeHTML(a.label)}</option>
+    `).join('');
+  }
+
+  // Condition options
+  const condList = document.getElementById('buyback-condition-list');
+  if (condList) {
+    condList.innerHTML = BUYBACK_CONDITION_OPTIONS.map(c => `
+      <label class="buyback-condition-card ${state.buybackForm.conditionId === c.id ? 'active' : ''}">
+        <input type="radio" name="buyback-condition" value="${c.id}" ${state.buybackForm.conditionId === c.id ? 'checked' : ''}>
+        <div>
+          <strong>${escapeHTML(c.label)}</strong>
+          <small>${escapeHTML(c.desc)}</small>
+        </div>
+      </label>
+    `).join('');
+
+    condList.querySelectorAll('input[name="buyback-condition"]').forEach(radio => {
+      radio.onchange = () => {
+        state.buybackForm.conditionId = radio.value;
+        condList.querySelectorAll('.buyback-condition-card').forEach(card => {
+          card.classList.toggle('active', card.querySelector('input').checked);
+        });
+        renderBuybackValuation();
+      };
+    });
+  }
+
+  // Accessories
+  const accList = document.getElementById('buyback-accessories-list');
+  if (accList) {
+    accList.innerHTML = BUYBACK_ACCESSORY_OPTIONS.map(acc => `
+      <label class="buyback-accessory-item">
+        <span class="buyback-accessory-left">
+          <input type="checkbox" class="buyback-acc-chk" value="${acc.id}" ${state.buybackForm.accessories.includes(acc.id) ? 'checked' : ''}>
+          <span>${escapeHTML(acc.label)}</span>
+        </span>
+        <span class="buyback-accessory-bonus">+₹${acc.bonus}</span>
+      </label>
+    `).join('');
+
+    accList.querySelectorAll('.buyback-acc-chk').forEach(chk => {
+      chk.onchange = () => {
+        state.buybackForm.accessories = Array.from(accList.querySelectorAll('.buyback-acc-chk:checked')).map(c => c.value);
+        renderBuybackValuation();
+      };
+    });
+  }
+
+  // Exclusions list
+  const exclList = document.getElementById('buyback-exclusions-list');
+  if (exclList) {
+    exclList.innerHTML = BUYBACK_EXCLUDED_ITEMS.map(item => `
+      <li><strong>${escapeHTML(item.label)}</strong>${escapeHTML(item.detail)}</li>
+    `).join('');
+  }
+
+  renderBuybackPhotoPreviews();
+  renderBuybackValuation();
+  renderBuybackSubmissions();
+}
+
+function initBuybackPage() {
+  document.getElementById('btn-buyback-back-shop').onclick = () => switchSide('shop');
+
+  const mobileBuybackBtn = document.getElementById('btn-mobile-buyback');
+  if (mobileBuybackBtn) {
+    mobileBuybackBtn.onclick = () => {
+      document.getElementById('mobile-drawer').classList.add('hidden');
+      switchSide('buyback');
+    };
+  }
+
+  const modelSel = document.getElementById('buyback-model-select');
+  if (modelSel) {
+    modelSel.onchange = () => {
+      state.buybackForm.modelChoice = modelSel.value;
+      const customPriceGroup = document.getElementById('buyback-custom-price-group');
+      if (customPriceGroup) customPriceGroup.classList.toggle('hidden', modelSel.value !== '__custom__');
+      document.getElementById('err-buyback-model').classList.add('hidden');
+      document.getElementById('err-buyback-price').classList.add('hidden');
+      renderBuybackValuation();
+    };
+  }
+
+  const customModelInput = document.getElementById('buyback-custom-model');
+  if (customModelInput) {
+    customModelInput.oninput = () => {
+      state.buybackForm.customModel = customModelInput.value;
+      document.getElementById('err-buyback-model').classList.add('hidden');
+      renderBuybackValuation();
+    };
+  }
+
+  const customPriceInput = document.getElementById('buyback-custom-price');
+  if (customPriceInput) {
+    customPriceInput.oninput = () => {
+      state.buybackForm.customPrice = customPriceInput.value;
+      document.getElementById('err-buyback-price').classList.add('hidden');
+      renderBuybackValuation();
+    };
+  }
+
+  const ageSel = document.getElementById('buyback-age-select');
+  if (ageSel) {
+    ageSel.onchange = () => {
+      state.buybackForm.ageId = ageSel.value;
+      renderBuybackValuation();
+    };
+  }
+
+  const photoInput = document.getElementById('buyback-photo-input');
+  if (photoInput) {
+    photoInput.onchange = () => {
+      if (photoInput.files && photoInput.files.length > 0) {
+        handleBuybackPhotos(Array.from(photoInput.files));
+        photoInput.value = '';
+      }
+    };
+  }
+  setupDropzone(document.getElementById('buyback-upload-dropzone'), handleBuybackPhotos);
+
+  document.getElementById('btn-buyback-reset').onclick = () => {
+    state.buybackForm = {
+      categoryId: 'smartphones',
+      modelChoice: '',
+      customModel: '',
+      customPrice: '',
+      ageId: '6to12m',
+      conditionId: 'good',
+      accessories: [],
+      photos: []
+    };
+    if (customModelInput) customModelInput.value = '';
+    if (customPriceInput) customPriceInput.value = '';
+    document.getElementById('err-buyback-model').classList.add('hidden');
+    document.getElementById('err-buyback-price').classList.add('hidden');
+    document.getElementById('err-buyback-photos').classList.add('hidden');
+    renderBuybackPage();
+    showToast('♻️ Buy Back estimator reset.', 'info');
+  };
+
+  document.getElementById('buyback-form').onsubmit = (e) => {
+    e.preventDefault();
+    let valid = true;
+
+    const errModel = document.getElementById('err-buyback-model');
+    const errPrice = document.getElementById('err-buyback-price');
+    const errPhotos = document.getElementById('err-buyback-photos');
+    errModel.classList.add('hidden');
+    errPrice.classList.add('hidden');
+    errPhotos.classList.add('hidden');
+
+    if (state.buybackForm.modelChoice === '__custom__') {
+      if (!state.buybackForm.customModel.trim()) {
+        errModel.classList.remove('hidden');
+        valid = false;
+      }
+      const pNum = parseInt(state.buybackForm.customPrice, 10);
+      if (isNaN(pNum) || pNum < 1000) {
+        errPrice.classList.remove('hidden');
+        valid = false;
+      }
+    }
+
+    if (state.buybackForm.photos.length === 0) {
+      errPhotos.classList.remove('hidden');
+      valid = false;
+    }
+
+    if (!valid) {
+      showToast('⚠️ Please complete required Buy Back details and upload at least 1 photo.', 'warning');
+      return;
+    }
+
+    const quote = calculateBuybackQuote();
+    const accNames = state.buybackForm.accessories
+      .map(id => BUYBACK_ACCESSORY_OPTIONS.find(a => a.id === id))
+      .filter(Boolean)
+      .map(a => a.label);
+
+    state.buybackSubmissions.unshift({
+      id: Date.now(),
+      date: new Date().toISOString().split('T')[0],
+      categoryLabel: quote.categoryLabel,
+      modelName: quote.modelLabel,
+      ageLabel: quote.ageOpt.label,
+      conditionLabel: quote.condOpt.label,
+      accessories: accNames,
+      photos: [...state.buybackForm.photos],
+      estimatedValue: quote.total
+    });
+    saveBuybackSubmissions();
+
+    state.buybackForm.photos = [];
+    renderBuybackPhotoPreviews();
+    renderBuybackSubmissions();
+    showToast(`♻️ Simulated Buy Back request saved (Indicative ₹${quote.total.toLocaleString('en-IN')}).`, 'success');
+  };
 }
